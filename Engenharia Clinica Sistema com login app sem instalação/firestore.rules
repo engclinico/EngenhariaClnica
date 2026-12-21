@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Administrador principal (o mesmo nome usado no sistema)
+    function principal() {
+      return request.auth != null && request.auth.token.email == 'marcelo.miranda@msclinica.invalid';
+    }
+    function hasProfile() {
+      return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function active() {
+      return principal() || (hasProfile() && profile().active == true);
+    }
+    // Equipe (administrador e usuário). O solicitante NÃO entra aqui.
+    function staff() {
+      return principal() || (hasProfile() && profile().active == true && (profile().role == 'admin' || profile().role == 'user'));
+    }
+    function admin() {
+      return principal() || (hasProfile() && profile().active == true && profile().role == 'admin');
+    }
+    function requester() {
+      return hasProfile() && profile().active == true && profile().role == 'requester';
+    }
+    function myHospital() {
+      return profile().hospitalId;
+    }
+    function eqInMyHospital(eqId) {
+      return eqId == '' || get(/databases/$(database)/documents/eqPublic/$(eqId)).data.hospitalId == myHospital();
+    }
+
+    // Tela de login: consulta só o usuário digitado, sem listar os demais
+    match /logins/{username} {
+      allow get: if true;
+      allow list, write: if admin();
+    }
+
+    // Perfis: somente o administrador cria, altera ou exclui
+    match /users/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if admin();
+    }
+
+    // Cadastros que a equipe consulta, mas só o administrador altera
+    match /hospitals/{id}   { allow read: if staff(); allow write: if admin(); }
+    match /standards/{id}   { allow read: if staff(); allow write: if admin(); }
+    match /technicians/{id} { allow read: if staff(); allow write: if admin(); }
+    match /equipments/{id}  { allow read: if staff(); allow write: if admin(); }
+    match /meta/{id}        { allow read: if staff(); allow write: if admin(); }
+
+    // Operação: a equipe cria e atualiza; só o administrador exclui
+    match /stockItems/{id}    { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /checklistModels/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /preventiveRuns/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /electricalTests/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /receipts/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /decommissions/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /trainings/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /preventives/{id}   { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /calibrations/{id}  { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /eqMovements/{id}   { allow read, create, update: if staff(); allow delete: if admin(); }
+    match /adverseEvents/{id} { allow read, create, update: if staff(); allow delete: if admin(); }
+
+    // Ordens de serviço: o solicitante só abre a própria requisição (sem custos, sem técnico)
+    // e só a altera enquanto estiver Aberta e sem técnico. Não lê esta coleção.
+    match /orders/{id} {
+      allow read: if staff();
+      allow create: if staff() || (requester()
+        && request.resource.data.keys().hasOnly(['id','techRate','partUnitCost','number','date','closedAt','requester','sector','eqId',
+             'hospitalId','type','responseHours','priority','techId','hours','downtime','externalCost','partId','partQty','status',
+             'problem','action','timerMs','timerSince','contact','origin','createdBy','_seq'])
+        && request.resource.data.id == id
+        && request.resource.data.number == id
+        && id.matches('SOL-[0-9]{4}-[0-9]{3,}')
+        && request.resource.data.hospitalId == myHospital()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.origin == 'Solicitante'
+        && request.resource.data.status == 'Aberta'
+        && request.resource.data.techId == ''
+        && request.resource.data.closedAt == ''
+        && request.resource.data.action == ''
+        && request.resource.data.type == 'Corretiva'
+        && request.resource.data.partId == 'part-none'
+        && request.resource.data.techRate == 0
+        && request.resource.data.partUnitCost == 0
+        && request.resource.data.externalCost == 0
+        && request.resource.data.hours == 0
+        && request.resource.data.downtime == 0
+        && request.resource.data.partQty == 0
+        && request.resource.data.timerMs == 0
+        && request.resource.data.problem is string
+        && request.resource.data.problem.size() > 0 && request.resource.data.problem.size() <= 1000
+        && request.resource.data.contact is string && request.resource.data.contact.size() <= 80
+        && request.resource.data.sector is string && request.resource.data.sector.size() <= 80
+        && eqInMyHospital(request.resource.data.eqId)
+        && existsAfter(/databases/$(database)/documents/osPublic/$(id)));
+      allow update: if staff() || (requester()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.hospitalId == myHospital()
+        && resource.data.status == 'Aberta'
+        && resource.data.techId == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['problem','contact','sector','eqId'])
+        && request.resource.data.problem is string
+        && request.resource.data.problem.size() > 0 && request.resource.data.problem.size() <= 1000
+        && request.resource.data.contact is string && request.resource.data.contact.size() <= 80
+        && request.resource.data.sector is string && request.resource.data.sector.size() <= 80
+        && ((resource.data.eqId == '') == (request.resource.data.eqId == ''))
+        && eqInMyHospital(request.resource.data.eqId));
+      allow delete: if admin();
+    }
+
+    // Cópias sem valores, mantidas pela equipe, que o solicitante lê (somente do próprio hospital)
+    match /osPublic/{id} {
+      allow read: if staff() || (requester() && resource.data.hospitalId == myHospital());
+      allow create: if staff() || (requester()
+        && request.resource.data.keys().hasOnly(['id','number','date','closedAt','hospitalId','sector','eqId','pat','eqName','type',
+             'priority','status','problem','action','contact','requester','techName','origin','createdBy','_seq'])
+        && request.resource.data.hospitalId == myHospital()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.origin == 'Solicitante'
+        && request.resource.data.status == 'Aberta'
+        && request.resource.data.techName == ''
+        && request.resource.data.action == ''
+        && request.resource.data.number == id
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.number == request.resource.data.number
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.problem == request.resource.data.problem
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.contact == request.resource.data.contact
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.sector == request.resource.data.sector
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.eqId == request.resource.data.eqId
+        && eqInMyHospital(request.resource.data.eqId));
+      allow update: if staff() || (requester()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.hospitalId == myHospital()
+        && resource.data.status == 'Aberta'
+        && resource.data.techName == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sector','eqId','pat','eqName','problem','contact'])
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.problem == request.resource.data.problem
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.contact == request.resource.data.contact
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.sector == request.resource.data.sector
+        && getAfter(/databases/$(database)/documents/orders/$(id)).data.eqId == request.resource.data.eqId
+        && eqInMyHospital(request.resource.data.eqId));
+      allow delete: if admin();
+    }
+    match /eqPublic/{id} {
+      allow read: if staff() || (requester() && resource.data.hospitalId == myHospital());
+      allow write: if admin();
+    }
+    match /hospPublic/{id} {
+      allow read: if staff() || (requester() && id == myHospital());
+      allow write: if admin();
+    }
+
+    // Numeração das requisições (SOL-ano-número): só avança de 1 em 1
+    match /counters/{id} {
+      allow get: if active();
+      allow create: if active() && id.matches('sol-[0-9]{4}')
+        && request.resource.data.keys().hasOnly(['seq','last']) && request.resource.data.seq == 1;
+      allow update: if active() && id.matches('sol-[0-9]{4}')
+        && request.resource.data.keys().hasOnly(['seq','last']) && request.resource.data.seq == resource.data.seq + 1;
+      allow delete: if admin();
+    }
+
+    // Financeiro: somente o administrador
+    match /contracts/{id}        { allow read, write: if admin(); }
+    match /consumptionGoals/{id} { allow read, write: if admin(); }
+  }
+}

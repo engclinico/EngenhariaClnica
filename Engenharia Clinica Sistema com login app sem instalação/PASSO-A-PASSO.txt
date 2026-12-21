@@ -1,0 +1,190 @@
+ENGENHARIA CLÍNICA - COMO COLOCAR NO AR
+(configuração feita uma única vez; siga na ordem)
+
+PARTE 1 - FIREBASE  (console.firebase.google.com)
+
+1. Crie um projeto (ou abra o que você já usa). O Google Analytics pode ficar desligado.
+   Atenção: se o projeto já tem outro sistema, use um projeto NOVO, para não substituir as regras dele.
+
+2. No menu, abra "Authentication" > "Começar" > método "E-mail/senha" > ative a primeira opção > Salvar.
+
+3. Ainda em Authentication, aba "Users" > "Adicionar usuário":
+      E-mail: marcelo.miranda@msclinica.invalid
+      Senha:  a senha que você quiser (mínimo 6 caracteres; use uma forte)
+   Esse é o ADMINISTRADOR. O e-mail é fictício de propósito: nada é enviado para ele.
+   FAÇA ESTE PASSO ANTES DO PASSO 5.
+
+4. No menu, abra "Firestore Database" > "Criar banco de dados" > modo de PRODUÇÃO >
+   local "southamerica-east1 (São Paulo)".
+
+5. Na aba "Regras" do Firestore, apague tudo, cole o conteúdo do arquivo "firestore.rules"
+   e clique em "Publicar". Sem isso o sistema não funciona e os dados não ficam protegidos.
+
+6. Clique na engrenagem > "Configurações do projeto" > "Seus apps" > ícone </> (Web).
+   Dê um nome e registre. O site mostrará um bloco "const firebaseConfig = { ... }".
+
+7. Abra o arquivo "firebase-config.js" em um editor de texto e troque os "COLE_AQUI"
+   pelos valores desse bloco. Mantenha a primeira linha "window.FIREBASE_CONFIG = {".
+
+PARTE 2 - GITHUB  (github.com)
+
+8. Crie um repositório (ex.: sistema-ec) como "Public".
+9. "Add file" > "Upload files" > envie "index.html" e "firebase-config.js" > "Commit changes".
+10. "Settings" > "Pages" > Source: "Deploy from a branch" > Branch "main", pasta "/ (root)" > Save.
+11. Espere alguns minutos. O endereço aparece na mesma tela:
+       https://SEU-USUARIO.github.io/sistema-ec/
+
+ATUALIZANDO UM SISTEMA QUE JÁ ESTÁ NO AR (versão com Solicitantes)
+ a) Firebase > Firestore Database > Regras: apague tudo, cole o novo "firestore.rules" e clique em Publicar.
+    (Sem isso os solicitantes não abrem chamados, a equipe não grava itens de Estoque e a tela
+    Conformidade & Auditoria não funciona: os registros novos dela precisam destas regras.)
+ b) GitHub: envie o novo "index.html" (substitui o antigo). O "firebase-config.js" não muda.
+ c) Entre UMA vez como administrador e espere alguns segundos: o sistema publica sozinho as cópias
+    sem valores (hospitais, equipamentos e O.S.) que os solicitantes consultam.
+    Enquanto o administrador não entrar, o solicitante verá "dados ainda não publicados".
+
+PARTE 3 - PRIMEIRO ACESSO
+
+12. Abra o endereço e entre com:  usuário marcelo.miranda  +  a senha do passo 3.
+13. Para trazer seus cadastros: no sistema antigo, "Parâmetros & Backup" > "Exportar JSON".
+    No novo, "Parâmetros & Backup" > "Importar JSON". Faça isso antes de cadastrar qualquer coisa.
+14. Em "Parâmetros & Backup", edite cada técnico (lápis) ou crie um novo e preencha:
+    Acesso ao sistema (Usuário ou Administrador), Usuário e Senha.
+15. Teste entrando com um técnico em outro aparelho ou em uma janela anônima.
+16. Solicitantes (quem só abre chamados): em "Parâmetros & Backup", cartão "Solicitantes", clique em
+    "+ Adicionar Solicitante", informe nome, HOSPITAL (o único que ele poderá ver), usuário e senha.
+
+NO IPHONE / IPAD
+Abra o endereço no Safari > botão Compartilhar > "Adicionar à Tela de Início".
+
+PLANO POR SETOR E CRONOGRAMA (Preventivas)
+- "Plano por Setor": escolha hospital e setor, marque os equipamentos, defina periodicidade, procedimento, datas e executor.
+  Cria um plano para cada equipamento marcado. Quem já tem plano vem desmarcado; marcar substitui o plano atual (sem duplicar).
+- "Cronograma": escolha hospital, setor (ou todos), período (mensal, trimestral, semestral ou anual) e o mês de início.
+  Sai um PDF em paisagem, um setor por página, com as datas previstas, a observação de reagendamento, o telefone da
+  Engenharia Clinica (o cadastrado no hospital em Parametros) e o campo "Ciente" para o responsavel do setor.
+  Mensal e trimestral saem em lista por data; semestral e anual, em grade por mes.
+- Planos com data vencida entram no cronograma pela periodicidade, a partir do mes escolhido.
+- Administrador e equipe tecnica usam; o solicitante nao ve. Nao muda as regras: nao precisa republicar o firestore.rules.
+
+QR CODE DO EQUIPAMENTO
+- Só o administrador imprime: Equipamentos > "Etiquetas QR" (um equipamento, um setor, ou todos / de um hospital)
+  ou o ícone de QR na linha de cada equipamento. Sai um PDF A4 com 24 etiquetas por folha (63,5 x 33,9 mm), com o QR e o nº de patrimônio.
+- O QR guarda só o endereço do sistema + o patrimônio. Imprima SEMPRE depois de publicar o sistema no endereço definitivo;
+  se o endereço mudar, as etiquetas antigas deixam de abrir. Se o patrimônio mudar, a etiqueta daquele equipamento também.
+- Ao ler com a câmera do celular, abre o sistema; depois do login aparece a ficha com as últimas manutenções.
+  Equipe: botão "Abrir O.S. deste equipamento". Solicitante: botão "Abrir chamado" (já com o equipamento e o setor).
+  Solicitante só abre equipamento do próprio hospital.
+- Na tela de login há "Manter conectado neste aparelho": use só no seu próprio celular, nunca em aparelho compartilhado.
+  Quem não marcar entra de novo toda vez que fechar a aba.
+
+SOLICITANTE (hospital, setor, enfermagem etc.)
+Entra pelo mesmo endereço, com o usuário e a senha criados pelo administrador. Vê só o próprio hospital.
+Abas: Nova requisição por setor, Nova requisição por equipamento (digita patrimônio ou nº de série e os dados
+aparecem), Minhas requisições (Consultar, Alterar e Imprimir), Histórico do setor e Histórico por equipamento.
+Só altera a requisição enquanto ela está Aberta e sem técnico. Nunca vê custos, horas ou outros hospitais.
+Numeração: as requisições são SOL-ano-número (ex.: SOL-2026-001), série separada das O.S. da equipe (OS-ano-número).
+A equipe vê a requisição na lista de O.S. com a marca "Solicitação" e "A definir" no técnico; o botão "Assumir"
+coloca o técnico logado como responsável e passa a O.S. para Em Execução. O cronômetro conta desde a abertura.
+
+QUEM VÊ O QUÊ
+Administrador: tudo; só ele cria e altera usuários e senhas.
+Usuário (equipe técnica): O.S., Kanban, equipamentos (sem valores), preventivas, calibrações,
+movimentações, eventos adversos e Estoque & Compras (sem valores; cadastra itens e dá entrada, não exclui).
+Não entra em financeiro, contratos, hospitais ou parâmetros e não imprime etiquetas QR.
+
+SENHAS
+- Técnico esqueceu: o administrador edita o técnico e digita uma nova senha.
+- Bloquear alguém: edite o técnico > Acesso ao sistema > "Sem acesso".
+- Solicitante esqueceu a senha ou precisa ser bloqueado: Parâmetros > Solicitantes > lápis
+  (digite a nova senha, ou mude a Situação para Bloqueado). Excluir remove o acesso; as requisições ficam.
+- Administrador esqueceu: Firebase > Authentication > Users > exclua
+  marcelo.miranda@msclinica.invalid e, em seguida, adicione de novo com o mesmo e-mail e nova senha.
+
+CUIDADOS
+- O repositório é público: o programa (e seu nome no rodapé) fica visível, os dados não.
+- Os dados ficam no Firebase, protegidos pelo login. Os valores escondidos do perfil Usuário
+  (custo nas O.S. e nos equipamentos) são ocultados na tela, não bloqueados no banco.
+- Exporte um backup JSON todo mês.
+
+ORDEM DE SERVIÇO: VÁRIAS PEÇAS E ABERTURA POR SETOR
+- No campo "Peça do Estoque da Unidade Hospitalar", o botão "+ Adicionar peça" cria uma nova linha para cada peça usada.
+  Cada peça baixa do estoque pela quantidade informada. O custo da O.S. soma todas as peças.
+  Se a mesma peça for escolhida em duas linhas, as quantidades são somadas. Cancelar a O.S. devolve todas ao estoque.
+  O botão da lixeira remove a linha (e devolve a peça ao estoque ao salvar).
+- Ao abrir uma O.S. nova há a opção "Abrir por: Equipamento / Setor". Em "Setor" escolha o hospital e o setor; a O.S. fica
+  sem equipamento, igual às requisições dos solicitantes, e o cronômetro começa ao salvar.
+- Não muda as regras: não precisa republicar o firestore.rules por causa disto, só enviar o novo index.html.
+
+CONFORMIDADE & AUDITORIA (menu novo)
+- ATENÇÃO: publique o novo "firestore.rules" ANTES de usar. Sem ele esta tela não carrega.
+- Vencimentos: lista os equipamentos marcados como "Exige calibração" e/ou "Exige teste de segurança elétrica"
+  (no cadastro do equipamento, ou pelo botão "Definir exigências por setor", só do administrador).
+  Mostra Vencido, Sem registro, Vence em até 30 dias, até 60 dias e Em dia. Só entram equipamentos marcados.
+- Modelos de checklist: botão "Adicionar modelos sugeridos" cria 9 modelos para você editar (ventilador, monitor, bomba de
+  infusão, desfibrilador, autoclave, anestesia, incubadora, arco cirúrgico e um geral). São pontos de partida genéricos:
+  CONFIRA CADA UM PELO MANUAL DO FABRICANTE antes de usar em auditoria. Você edita, duplica e exclui (exclusão só o administrador).
+- Preventivas: no plano (individual ou por setor) escolha o modelo. O plano guarda uma cópia dos itens; mudar o modelo depois
+  não altera planos nem execuções já feitos (use "Atualizar" no plano se quiser a versão nova).
+- Executar uma preventiva (botão de confirmar na lista de Preventivas): responde item a item (Conforme, Não conforme, N.A. ou valor
+  medido), resultado final, e pode abrir uma O.S. corretiva com os itens não conformes. Gera PDF com assinaturas.
+- Testes elétricos, Recebimentos, Treinamentos e Desativações: um registro simples para cada, com PDF.
+  Desativar equipamento e definir exigências por setor: só o administrador (a equipe não grava equipamentos).
+  Desativado fica "Inservível": sai dos alertas, das preventivas e do cronograma; o histórico fica guardado.
+- Dossiê do equipamento (botão na tela, na lista de Equipamentos e na ficha do QR): PDF com ficha, O.S., planos, execuções,
+  calibrações e testes, movimentações, treinamentos e, se marcado, eventos adversos. Pode ser de um equipamento ou de um setor,
+  com período. Não traz valores em reais.
+- As assinaturas continuam no papel (o sistema não guarda anexos nem assinatura digital). Os alertas aparecem só dentro do sistema.
+
+
+=====================================================================
+APLICATIVO INSTALAVEL (SEM APK) - CELULAR, TABLET E COMPUTADOR
+=====================================================================
+O sistema passa a poder ser instalado como um aplicativo, com icone na
+tela inicial e abrindo em tela cheia, sem barra de enderecos.
+Os dados continuam no Firebase: o que for salvo no aplicativo aparece
+em todos os aparelhos. E preciso ter internet.
+
+PARTE 1 - PUBLICAR NO GITHUB (uma vez so)
+ 1. Abra o repositorio no GitHub e clique em Add file > Upload files.
+ 2. Envie TODOS estes arquivos, na mesma pasta do index.html:
+      index.html
+      manifest.webmanifest
+      sw.js
+      icon-192.png
+      icon-512.png
+      icon-maskable-512.png
+      apple-touch-icon.png
+    (o firebase-config.js e o firestore.rules nao mudaram)
+ 3. Clique em Commit changes e espere cerca de 2 minutos.
+ 4. Abra o endereco do sistema e recarregue com Ctrl+F5.
+
+PARTE 2 - INSTALAR NO ANDROID (Chrome)
+ 1. Abra o endereco do sistema no Chrome e entre com seu usuario.
+ 2. Na tela de login pode aparecer o botao "Instalar aplicativo neste
+    aparelho". Toque nele e confirme.
+ 3. Se o botao nao aparecer: toque nos 3 pontinhos do Chrome e escolha
+    "Instalar app" (ou "Adicionar a tela inicial").
+ 4. O icone "Eng. Clinica" aparece na tela inicial.
+
+PARTE 3 - INSTALAR NO IPHONE / IPAD (Safari)
+ 1. Abra o endereco no Safari (nao funciona pelo Chrome do iPhone).
+ 2. Toque no botao Compartilhar (quadrado com seta para cima).
+ 3. Role e toque em "Adicionar a Tela de Inicio" e depois em Adicionar.
+
+PARTE 4 - NO COMPUTADOR (Chrome ou Edge)
+ Na barra de enderecos aparece um icone de instalar. Clique nele.
+
+ATUALIZACOES
+ Quando voce enviar um novo index.html ao GitHub, o aplicativo abre a
+ versao nova sozinho (feche e abra o app uma ou duas vezes). Nao precisa
+ reinstalar.
+
+TROCAR O ICONE
+ Substitua os arquivos .png por imagens com o MESMO NOME e o MESMO
+ TAMANHO (192, 512, 512 e 180 pixels) e envie ao GitHub.
+
+OBSERVACOES
+ - O aplicativo so instala em endereco https (o GitHub Pages ja e).
+ - Senhas e dados nao ficam guardados no aparelho alem do login normal.
+ - Se mudar o endereco do sistema, desinstale e instale de novo.
