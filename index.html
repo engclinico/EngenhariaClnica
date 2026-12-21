@@ -5646,7 +5646,7 @@ var qrcode = function() {
         { name: 'modality', label: 'Periodicidade *', type: 'select', value: existing?.modality || 'Trimestral', options: ['Mensal', 'Trimestral', 'Semestral', 'Anual'].map(m => ({ value: m, label: m })) },
         { name: 'lastDate', label: 'Última Execução *', type: 'date', value: existing?.lastDate || todayISO(), required: true },
         { name: 'nextDate', label: 'Próxima Preventiva *', type: 'date', value: existing?.nextDate || addMonthsISO(todayISO(), 3), required: true },
-        { name: 'executor', label: 'Executor Responsável *', type: 'text', value: existing?.executor || state.technicians[0]?.name || '', required: true }
+        { name: 'executor', label: 'Executor Responsável *', type: 'text', value: existing?.executor || (typeof userDisplayName === 'function' && userDisplayName()) || state.technicians[0]?.name || '', required: true }
       ]);
     }
 
@@ -6821,7 +6821,7 @@ var qrcode = function() {
     // ==================== REGRAS DE CADASTRO ====================
     function validateEntity(type, id, d) {
       const required = { hospital: ['name', 'cnpj', 'cityUf'], equipment: ['pat', 'name', 'manufacturer', 'model', 'serial'], stockItem: ['code', 'name', 'category'],
-        preventiva: ['checklist', 'executor'], standard: ['name', 'certRbc'], calibracao: ['certCode', 'testType'], eqMovement: ['origin', 'destination'],
+        preventiva: d.modelId ? ['executor'] : ['checklist', 'executor'], standard: ['name', 'certRbc'], calibracao: ['certCode', 'testType'], eqMovement: ['origin', 'destination'],
         contract: ['code', 'partyName', 'coverage'], consumption: ['period', 'category'], tech: ['name', 'specialty'], addSector: ['sectorName'] }[type] || [];
       if (required.some(k => !String(d[k] || '').trim())) return 'Preencha todos os campos obrigatórios (*).';
       if (type === 'contract' && d.endDate < d.startDate) return 'O término da vigência não pode ser anterior ao início.';
@@ -7819,6 +7819,21 @@ var qrcode = function() {
       };
     }
 
+    // Nome do profissional que aparece nos documentos: o do cadastro de técnico ligado ao usuário;
+    // sem vínculo, tenta achar o técnico pelo usuário (marcelo.miranda -> Eng. Marcelo Miranda) e, por fim, "Marcelo Miranda".
+    function userDisplayName() {
+      if (!session) return '';
+      const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const own = session.techId ? state.technicians.find(t => t.id === session.techId) : null;
+      if (own && own.name) return own.name;
+      if (session.name && session.name !== session.username) return session.name;
+      const parts = norm(session.username).split(/[^a-z0-9]+/).filter(w => w.length > 1);
+      if (parts.length > 1) {
+        const hit = state.technicians.filter(t => parts.every(p => norm(t.name).includes(p)));
+        if (hit.length === 1) return hit[0].name;
+      }
+      return String(session.username || '').split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+    }
     const accountOfTech = techId => [...accounts.entries()].find(([, a]) => techId && a.techId === techId);
 
     async function removeAccess(techId) {
@@ -8098,7 +8113,7 @@ var qrcode = function() {
           if (!any) el.hidden = true;
         });
       }
-      byId('session-name').textContent = `${session.username} • ${admin ? 'Administrador' : 'Usuário'}`;
+      byId('session-name').textContent = `${userDisplayName()} • ${admin ? 'Administrador' : 'Usuário'}`;
       if (admin) {
         fbDb.collection('users').onSnapshot(qs => {
           accounts.clear();
@@ -8788,7 +8803,7 @@ var qrcode = function() {
             <div><label class="${planLab}" for="sp-mod">Periodicidade *</label>
               <select id="sp-mod" class="${planCls}">${Object.keys(PLAN_STEP).map(m => `<option ${m === 'Trimestral' ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
             <div><label class="${planLab}" for="sp-exec">Executor Responsável *</label>
-              <input id="sp-exec" type="text" required class="${planCls}" value="${esc(state.technicians[0]?.name || '')}"></div>
+              <input id="sp-exec" type="text" required class="${planCls}" value="${esc((typeof userDisplayName === 'function' && userDisplayName()) || state.technicians[0]?.name || '')}"></div>
             <div><label class="${planLab}" for="sp-last">Última Execução *</label><input id="sp-last" type="date" required class="${planCls}" value="${today}"></div>
             <div><label class="${planLab}" for="sp-next">Próxima Preventiva *</label><input id="sp-next" type="date" required class="${planCls}" value="${addMonthsISO(today, 3)}"></div>
           </div>
@@ -8973,11 +8988,7 @@ var qrcode = function() {
     let qSeq = 0;
     const qId = k => `${Q_PREFIX[k]}-${Date.now()}-${qSeq++}`;
     const qNow = () => new Date().toISOString();
-    const qWho = () => {
-      if (typeof session === 'undefined' || !session) return '';
-      const t = session.techId ? state.technicians.find(x => x.id === session.techId) : null;
-      return String((t && t.name) || session.name || session.username || '');
-    };
+    const qWho = () => (typeof userDisplayName === 'function' ? userDisplayName() : '');
     const qNorm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const qActive = e => e && e.situation !== 'Inservível';
     const qEq = id => state.equipments.find(e => e.id === id) || null;
@@ -9021,6 +9032,8 @@ var qrcode = function() {
     const qBaseBadges = updateSidebarBadges;
     updateSidebarBadges = function () {
       qBaseBadges();
+      const sn = byId('session-name');
+      if (sn && typeof session !== 'undefined' && session && typeof userDisplayName === 'function') sn.textContent = `${userDisplayName()} • ${isAdmin() ? 'Administrador' : 'Usuário'}`;
       const b = byId('sidebar-conf-alert');
       if (!b) return;
       const n = qDueList().filter(r => r.state === 'over' || r.state === 'none').length;
