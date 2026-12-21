@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#33597c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Engenharia Clínica">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -63,6 +71,8 @@
 #login-btn{width:200px;height:40px;border-radius:999px;background:#e86030;color:#fff;font-weight:600}
 #login-btn:disabled{opacity:.6}
 #forgot-link{color:#fff;font-size:15px}
+#install-btn{color:#fff;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:8px}
+#ios-hint{color:#fff;font-size:12px;text-align:center;opacity:.9}
 #login-msg{color:#fff;font-size:13px;text-align:center;min-height:20px}
 body.role-user :is([data-nav="central"],[data-nav="hospitais"],[data-nav="contratos"],[data-nav="financeiro"],[data-nav="indicadores"],[data-nav="relatorios"],[data-nav="parametros"]),
 body.role-user :is(.cost-col,.cost-card,[onclick^="openQRLabels"],[onclick^="printEquipmentQR"],[onclick^="qDecForm"],[onclick^="qExigForm"],#entity-modal-fields > div:has([name="unitCost"])){display:none !important}
@@ -80,6 +90,8 @@ body.role-user #modal-os div:has(> #os-external){display:none !important}
     <button id="login-btn" type="submit">ENTRAR</button>
     <label id="keep-wrap"><input id="login-keep" type="checkbox"> Manter conectado neste aparelho</label>
     <button id="forgot-link" type="button">Esqueceu sua senha?</button>
+    <button id="install-btn" type="button" hidden>Instalar aplicativo neste aparelho</button>
+    <p id="ios-hint" hidden>No iPhone/iPad: toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>
     <p id="login-msg" role="status"></p>
   </form>
 </div>
@@ -9814,6 +9826,22 @@ var qrcode = function() {
       });
     }
 
+    // ---------- aplicativo instalável (PWA) ----------
+    (function () {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      let installEvent = null;
+      const btn = () => document.getElementById('install-btn');
+      window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (!standalone && btn()) btn().hidden = false; });
+      window.addEventListener('appinstalled', () => { installEvent = null; if (btn()) btn().hidden = true; });
+      document.addEventListener('click', async ev => {
+        if (!ev.target.closest || !ev.target.closest('#install-btn') || !installEvent) return;
+        const e = installEvent; installEvent = null; btn().hidden = true;
+        try { await e.prompt(); await e.userChoice; } catch (_) {}
+      });
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ios && !standalone) { const h = document.getElementById('ios-hint'); if (h) h.hidden = false; }
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    })();
     boot();
 </script>
 
